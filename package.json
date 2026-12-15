@@ -1,0 +1,54 @@
+{
+  "name": "@revo-ai/n8n-nodes-revo",
+  "version": "0.1.0",
+  "description": "n8n nodes for Revo AI, the AI receptionist for home service businesses",
+  "license": "MIT",
+  "homepage": "https://revoapp.ai",
+  "keywords": [
+    "n8n-community-node-package",
+    "revo",
+    "revo ai",
+    "ai receptionist"
+  ],
+  "author": {
+    "name": "Revo AI",
+    "email": "info@revoapp.ai"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/revoapp-ai-inc/n8n-nodes-revo.git"
+  },
+  "scripts": {
+    "build": "n8n-node build",
+    "build:watch": "tsc --watch",
+    "dev": "n8n-node dev",
+    "lint": "n8n-node lint",
+    "lint:fix": "n8n-node lint --fix",
+    "release": "n8n-node release",
+    "prepublishOnly": "n8n-node prerelease"
+  },
+  "files": [
+    "dist"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": [
+      "dist/credentials/RevoAiApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/RevoAi/RevoAi.node.js",
+      "dist/nodes/RevoAiTrigger/RevoAiTrigger.node.js"
+    ]
+  },
+  "devDependencies": {
+    "@n8n/node-cli": "^1.5.6",
+    "eslint": "9.32.0",
+    "prettier": "3.6.2",
+    "release-it": "^21.1.0",
+    "typescript": "5.9.2"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  }
+}
