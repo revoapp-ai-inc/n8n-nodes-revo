@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'crypto';
 import {
 	NodeApiError,
 	NodeConnectionTypes,
@@ -36,6 +37,27 @@ function statusOf(error: unknown): number | undefined {
 	};
 	if (e.httpCode) return Number(e.httpCode);
 	return e.status ?? e.response?.status ?? e.cause?.status ?? e.cause?.response?.status;
+}
+
+const MAX_SIGNATURE_AGE_SECONDS = 5 * 60;
+
+/**
+ * Revo AI signs each delivery with the secret returned by POST /hooks:
+ * X-Revo-Signature is "v1=" + hex HMAC-SHA256 of "{X-Revo-Timestamp}.{raw body}".
+ */
+export function isValidRevoSignature(
+	secret: string,
+	timestamp: string,
+	signature: string,
+	rawBody: string,
+	nowSeconds = Math.floor(Date.now() / 1000),
+): boolean {
+	if (!/^\d+$/.test(timestamp) || !signature.startsWith('v1=')) return false;
+	if (Math.abs(nowSeconds - Number(timestamp)) > MAX_SIGNATURE_AGE_SECONDS) return false;
+	const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');
+	const given = signature.slice(3);
+	if (given.length !== expected.length) return false;
+	return timingSafeEqual(Buffer.from(given, 'utf8'), Buffer.from(expected, 'utf8'));
 }
 
 export class RevoAiTrigger implements INodeType {
@@ -104,16 +126,24 @@ export class RevoAiTrigger implements INodeType {
 					}
 					delete staticData.hookId;
 					delete staticData.event;
+					delete staticData.secret;
 					return false;
 				}
 				try {
-					await revoRequest.call(this, 'GET', `/hooks/${encodeURIComponent(String(staticData.hookId))}`);
+					const hook = await revoRequest.call(
+						this,
+						'GET',
+						`/hooks/${encodeURIComponent(String(staticData.hookId))}`,
+					);
+					// A saved subscription for another URL (test vs production) doesn't count.
+					if (hook.target_url && hook.target_url !== this.getNodeWebhookUrl('default')) return false;
 					return true;
 				} catch (error) {
 					const status = statusOf(error);
 					if (status === 404) {
 						delete staticData.hookId;
 						delete staticData.event;
+						delete staticData.secret;
 						return false;
 					}
 					// The API may not offer GET /hooks/{id}. Then trust the saved subscription.
@@ -143,6 +173,9 @@ export class RevoAiTrigger implements INodeType {
 				const staticData = this.getWorkflowStaticData('node');
 				staticData.hookId = response.id;
 				staticData.event = event;
+				// Revo AI returns the signing secret only in this response.
+				if (response.secret) staticData.secret = response.secret;
+				else delete staticData.secret;
 				return true;
 			},
 
@@ -157,6 +190,7 @@ export class RevoAiTrigger implements INodeType {
 				}
 				delete staticData.hookId;
 				delete staticData.event;
+				delete staticData.secret;
 				return true;
 			},
 		},
@@ -164,6 +198,24 @@ export class RevoAiTrigger implements INodeType {
 
 	async webhook(this: IWebhookFunctions): Promise<IWebhookResponseData> {
 		const body = this.getBodyData();
+		const secret = this.getWorkflowStaticData('node').secret as string | undefined;
+		// Subscriptions made before Revo AI signed deliveries have no secret and arrive unsigned.
+		if (secret) {
+			const headers = this.getHeaderData() as IDataObject;
+			const req = this.getRequestObject() as { rawBody?: Buffer | string };
+			const rawBody = req.rawBody !== undefined ? req.rawBody.toString() : JSON.stringify(body);
+			const valid = isValidRevoSignature(
+				secret,
+				String(headers['x-revo-timestamp'] ?? ''),
+				String(headers['x-revo-signature'] ?? ''),
+				rawBody,
+			);
+			if (!valid) {
+				const res = this.getResponseObject();
+				res.status(401).json({ message: 'Invalid Revo AI signature' });
+				return { noWebhookResponse: true };
+			}
+		}
 		return {
 			workflowData: [this.helpers.returnJsonArray(body)],
 		};

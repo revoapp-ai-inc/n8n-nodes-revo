@@ -30,15 +30,17 @@ Starts a workflow when one of these events happens in your Revo AI account:
 | Appointment Booked | Revo AI booked an appointment, or took the job details for a callback when no time was booked |
 | Urgent Call | Revo AI flagged a call as urgent under your business rules |
 
-The trigger subscribes to Revo AI when you select **Listen for test event** or activate the workflow, and removes the subscription when you stop listening or deactivate the workflow.
+The trigger subscribes to Revo AI when you select **Listen for test event** or activate the workflow, and removes the subscription when you stop listening or deactivate the workflow. Revo AI signs every delivery, and the trigger drops any request whose signature doesn't match or is more than five minutes old.
+
+Revo AI only delivers to public `https` addresses without a port, so a local n8n at `localhost:5678` needs an `https` tunnel (or `WEBHOOK_URL` set to one) before the trigger can subscribe.
 
 ### Revo AI
 
 | Resource | Operation | What it does |
 |---|---|---|
 | Call | Get | Get one call by its ID |
-| Call | Get Many | Get calls, newest first. Filter by the caller's phone number, or return only urgent calls |
-| Appointment | Get Many | Get appointments and callback requests, newest first |
+| Call | Get Many | Get calls, newest first: all calls, calls from one phone number, or urgent calls only. Urgent calls are taken from the latest 300 calls and come back as one page of up to 100 |
+| Appointment | Get Many | Get appointments and callback requests, newest first, up to 100 |
 
 Call results are simplified by default to the main fields (ID, time, length, status, direction, urgent flag, outcome, caller name and phone, job type, summary and appointment ID). Turn off **Simplify** to get every field, including the transcript.
 

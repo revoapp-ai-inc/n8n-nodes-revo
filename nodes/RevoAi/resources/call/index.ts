@@ -30,11 +30,11 @@ export const callDescription: INodeProperties[] = [
 				name: 'Get Many',
 				value: 'getAll',
 				action: 'Get many calls',
-				description: 'Get calls, newest first, optionally from one phone number',
+				description: 'Get many calls, newest first, optionally from one phone number or urgent only',
 				routing: {
 					request: {
 						method: 'GET',
-						url: '={{ $parameter.filters && $parameter.filters.phone ? "/calls/search" : "/calls" }}',
+						url: '={{ $parameter.filter === "urgent" ? "/calls" : "/calls/search" }}',
 					},
 					output: { postReceive: [unwrapList, simplifyCalls] },
 				},
@@ -52,12 +52,47 @@ export const callDescription: INodeProperties[] = [
 		displayOptions: { show: showForGet },
 	},
 	{
+		displayName: 'Filter',
+		name: 'filter',
+		type: 'options',
+		default: 'all',
+		description: 'Which calls to get',
+		displayOptions: { show: showForGetMany },
+		options: [
+			{ name: 'All Calls', value: 'all' },
+			{ name: 'From a Phone Number', value: 'phone' },
+			{
+				name: 'Urgent Only',
+				value: 'urgent',
+				description: 'Calls Revo AI flagged as urgent, from the latest 300 calls. Returns one page of up to 100.',
+			},
+		],
+		routing: {
+			send: {
+				type: 'query',
+				property: 'urgent',
+				value: '={{ $value === "urgent" ? "true" : undefined }}',
+			},
+		},
+	},
+	{
+		displayName: 'Phone Number',
+		name: 'phone',
+		type: 'string',
+		required: true,
+		default: '',
+		placeholder: '+15551234567',
+		description: 'Only calls from this number, in international format',
+		displayOptions: { show: { ...showForGetMany, filter: ['phone'] } },
+		routing: { send: { type: 'query', property: 'phone' } },
+	},
+	{
 		displayName: 'Return All',
 		name: 'returnAll',
 		type: 'boolean',
 		default: false,
 		description: 'Whether to return all results or only up to a given limit',
-		displayOptions: { show: showForGetMany },
+		displayOptions: { show: { ...showForGetMany, filter: ['all', 'phone'] } },
 		routing: {
 			send: { paginate: '={{ $value }}' },
 			operations: {
@@ -81,40 +116,25 @@ export const callDescription: INodeProperties[] = [
 		typeOptions: { minValue: 1, maxValue: 100 },
 		default: 50,
 		description: 'Max number of results to return',
-		displayOptions: { show: { ...showForGetMany, returnAll: [false] } },
+		displayOptions: { show: { ...showForGetMany, filter: ['all', 'phone'], returnAll: [false] } },
 		routing: {
 			send: { type: 'query', property: 'limit' },
 			output: { maxResults: '={{ $value }}' },
 		},
 	},
 	{
-		displayName: 'Filters',
-		name: 'filters',
-		type: 'collection',
-		placeholder: 'Add Filter',
-		default: {},
-		displayOptions: { show: showForGetMany },
-		options: [
-			{
-				displayName: 'Phone Number',
-				name: 'phone',
-				type: 'string',
-				default: '',
-				placeholder: '+15551234567',
-				description: 'Only calls from this number, in international format',
-				routing: { send: { type: 'query', property: 'phone' } },
-			},
-			{
-				displayName: 'Urgent Only',
-				name: 'urgent',
-				type: 'boolean',
-				default: false,
-				description: 'Whether to return only calls that Revo AI flagged as urgent',
-				routing: {
-					send: { type: 'query', property: 'urgent', value: '={{ $value ? "true" : undefined }}' },
-				},
-			},
-		],
+		displayName: 'Limit',
+		name: 'limit',
+		type: 'number',
+		typeOptions: { minValue: 1, maxValue: 100 },
+		default: 50,
+		description: 'Max number of results to return',
+		// Urgent calls come back as one page of up to 100, so there is no Return All here.
+		displayOptions: { show: { ...showForGetMany, filter: ['urgent'] } },
+		routing: {
+			send: { type: 'query', property: 'limit' },
+			output: { maxResults: '={{ $value }}' },
+		},
 	},
 	{
 		displayName: 'Simplify',
