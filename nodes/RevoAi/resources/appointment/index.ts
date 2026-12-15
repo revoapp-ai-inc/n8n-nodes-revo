@@ -1,4 +1,4 @@
-import type { IDataObject, INodeProperties } from 'n8n-workflow';
+import type { INodeProperties } from 'n8n-workflow';
 import { unwrapList } from '../../shared';
 
 const showForAppointment = { resource: ['appointment'] };
@@ -26,36 +26,13 @@ export const appointmentDescription: INodeProperties[] = [
 		default: 'getAll',
 	},
 	{
-		displayName: 'Return All',
-		name: 'returnAll',
-		type: 'boolean',
-		default: false,
-		description: 'Whether to return all results or only up to a given limit',
-		displayOptions: { show: showForGetMany },
-		routing: {
-			send: { paginate: '={{ $value }}' },
-			operations: {
-				pagination: {
-					type: 'generic',
-					properties: {
-						continue: '={{ !!($response.body && $response.body.next_cursor) }}',
-						// Keep the filters already on the request, ask for full pages, and add the cursor from the last page.
-						request: {
-							qs: '={{ Object.assign({}, $request.qs, { limit: 100 }, $response.body && $response.body.next_cursor ? { cursor: $response.body.next_cursor } : {}) }}' as unknown as IDataObject,
-						},
-					},
-				},
-			},
-		},
-	},
-	{
 		displayName: 'Limit',
 		name: 'limit',
 		type: 'number',
 		typeOptions: { minValue: 1, maxValue: 100 },
 		default: 50,
 		description: 'Max number of results to return',
-		displayOptions: { show: { ...showForGetMany, returnAll: [false] } },
+		displayOptions: { show: showForGetMany },
 		routing: {
 			send: { type: 'query', property: 'limit' },
 			output: { maxResults: '={{ $value }}' },
