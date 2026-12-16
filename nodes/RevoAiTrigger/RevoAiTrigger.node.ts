@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'crypto';
 import {
 	NodeApiError,
 	NodeConnectionTypes,
+	NodeOperationError,
 	type IDataObject,
 	type IHookFunctions,
 	type IHttpRequestMethods,
@@ -40,6 +41,62 @@ function statusOf(error: unknown): number | undefined {
 }
 
 const MAX_SIGNATURE_AGE_SECONDS = 5 * 60;
+
+/** Revo AI only delivers to public https addresses without a port. Returns why a URL won't work, or undefined. */
+export function webhookUrlProblem(url: string): string | undefined {
+	let parsed: URL;
+	try {
+		parsed = new URL(url);
+	} catch {
+		return `n8n gave this trigger an address Revo AI can't use: ${url}`;
+	}
+	const host = parsed.hostname.toLowerCase();
+	const isLocal =
+		host === 'localhost' ||
+		host.endsWith('.localhost') ||
+		host.endsWith('.local') ||
+		host === '0.0.0.0' ||
+		host === '[::1]' ||
+		/^127\./.test(host) ||
+		/^10\./.test(host) ||
+		/^192\.168\./.test(host) ||
+		/^172\.(1[6-9]|2\d|3[01])\./.test(host);
+	if (parsed.protocol !== 'https:' || parsed.port !== '' || isLocal) {
+		return `Revo AI can only send events to a public https address without a port, and this n8n's webhook address is ${parsed.origin}`;
+	}
+	return undefined;
+}
+
+/** Pulls Revo AI's own error message ({ error: { message } }) out of a failed request, if it has one. */
+function revoErrorMessage(error: unknown): string | undefined {
+	const e = error as {
+		description?: unknown;
+		context?: { data?: unknown };
+		response?: { data?: unknown; body?: unknown };
+		cause?: { response?: { data?: unknown; body?: unknown }; error?: unknown };
+	};
+	const candidates = [
+		e.response?.data,
+		e.response?.body,
+		e.cause?.response?.data,
+		e.cause?.response?.body,
+		e.cause?.error,
+		e.context?.data,
+	];
+	for (const candidate of candidates) {
+		let body = candidate as { error?: { message?: unknown } } | string | undefined;
+		if (typeof body === 'string') {
+			try {
+				body = JSON.parse(body) as { error?: { message?: unknown } };
+			} catch {
+				continue;
+			}
+		}
+		const message = body && typeof body === 'object' ? body.error?.message : undefined;
+		if (typeof message === 'string' && message) return message;
+	}
+	return undefined;
+}
 
 /**
  * Revo AI signs each delivery with the secret returned by POST /hooks:
@@ -154,15 +211,28 @@ export class RevoAiTrigger implements INodeType {
 
 			async create(this: IHookFunctions): Promise<boolean> {
 				const event = this.getNodeParameter('event') as string;
+				const targetUrl = this.getNodeWebhookUrl('default') as string;
+				const problem = webhookUrlProblem(targetUrl);
+				if (problem) {
+					throw new NodeOperationError(this.getNode(), problem, {
+						description:
+							'Run n8n behind an https address (for example a tunnel) and set WEBHOOK_URL to it, then try again',
+					});
+				}
 				let response: IDataObject;
 				try {
 					response = await revoRequest.call(this, 'POST', '/hooks', {
 						event,
-						target_url: this.getNodeWebhookUrl('default'),
+						target_url: targetUrl,
 						source: 'n8n',
 					});
 				} catch (error) {
-					throw new NodeApiError(this.getNode(), error as JsonObject);
+					const message = revoErrorMessage(error);
+					throw new NodeApiError(
+						this.getNode(),
+						error as JsonObject,
+						message ? { message: `Revo AI refused the subscription: ${message}` } : {},
+					);
 				}
 				if (!response.id) {
 					throw new NodeApiError(this.getNode(), response as JsonObject, {
