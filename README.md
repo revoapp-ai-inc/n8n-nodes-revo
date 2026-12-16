@@ -84,6 +84,10 @@ Built with `@n8n/node-cli` 1.5 and tested against `n8n-workflow` 3.5. Call **Get
 
 ## Version history
 
+### 0.2.0
+
+The trigger checks delivery signatures, explains webhook address problems and reports errors when a subscription can't be removed. Call Get Many pages through results, and Appointment Get Many takes a limit of up to 100.
+
 ### 0.1.0
 
 First version: Revo AI Trigger (Call Completed, Appointment Booked, Urgent Call) and Revo AI (Call Get and Get Many, Appointment Get Many).

@@ -1,6 +1,6 @@
 {
   "name": "@revo-ai/n8n-nodes-revo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "n8n nodes for Revo AI, the AI receptionist for home service businesses",
   "license": "MIT",
   "homepage": "https://revoapp.ai",

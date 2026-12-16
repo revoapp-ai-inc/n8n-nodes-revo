@@ -255,8 +255,8 @@ export class RevoAiTrigger implements INodeType {
 				try {
 					await revoRequest.call(this, 'DELETE', `/hooks/${encodeURIComponent(String(staticData.hookId))}`);
 				} catch (error) {
-					// 404 means Revo AI already removed it.
-					if (statusOf(error) !== 404) return false;
+					// 404 means Revo AI already removed it. Anything else is a real failure the user needs to see.
+					if (statusOf(error) !== 404) throw new NodeApiError(this.getNode(), error as JsonObject);
 				}
 				delete staticData.hookId;
 				delete staticData.event;
