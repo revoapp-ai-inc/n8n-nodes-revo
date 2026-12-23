@@ -121,7 +121,7 @@ export class RevoAiTrigger implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Revo AI Trigger',
 		name: 'revoAiTrigger',
-		icon: { light: 'file:revo.svg', dark: 'file:revo.dark.svg' },
+		icon: { light: 'file:revo.png', dark: 'file:revo.dark.png' },
 		group: ['trigger'],
 		version: 1,
 		subtitle: '={{$parameter["event"]}}',

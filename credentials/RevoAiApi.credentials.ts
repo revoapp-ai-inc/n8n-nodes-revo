@@ -10,7 +10,7 @@ export class RevoAiApi implements ICredentialType {
 
 	displayName = 'Revo AI API';
 
-	icon = { light: 'file:../nodes/RevoAi/revo.svg', dark: 'file:../nodes/RevoAi/revo.dark.svg' } as const;
+	icon = { light: 'file:../nodes/RevoAi/revo.png', dark: 'file:../nodes/RevoAi/revo.dark.png' } as const;
 
 	documentationUrl = 'https://github.com/revoapp-ai-inc/n8n-nodes-revo?tab=readme-ov-file#credentials';
 

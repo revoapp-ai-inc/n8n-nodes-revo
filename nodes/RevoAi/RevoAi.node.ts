@@ -6,7 +6,7 @@ export class RevoAi implements INodeType {
 	description: INodeTypeDescription = {
 		displayName: 'Revo AI',
 		name: 'revoAi',
-		icon: { light: 'file:revo.svg', dark: 'file:revo.dark.svg' },
+		icon: { light: 'file:revo.png', dark: 'file:revo.dark.png' },
 		group: ['transform'],
 		version: 1,
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
